@@ -1101,9 +1101,14 @@ export default function LearnPage() {
                 )}
               </div>
               {input.status !== 'ready' && (
-                <p className="error" style={{ marginTop: 8, marginBottom: 0 }}>
-                  {t('learn.notConnectedScore')}
-                </p>
+                <div className="row" style={{ marginTop: 8, gap: 10, alignItems: 'center' }}>
+                  <p className="error" style={{ margin: 0 }}>
+                    {t('learn.notConnectedScore')}
+                  </p>
+                  <button onClick={input.connect}>
+                    {input.mode === 'mic' ? t('learn.startListening') : t('learn.connectMidi')}
+                  </button>
+                </div>
               )}
 
               {ranges.length > 0 && (

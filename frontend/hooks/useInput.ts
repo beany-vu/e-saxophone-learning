@@ -6,8 +6,15 @@ import { useMic } from '@/hooks/useMic'
 import { useNoteStore } from '@/hooks/useNoteStore'
 import { VOICES } from '@/lib/notes'
 import { nextOffset } from '@/lib/calibration'
+import {
+  MODE_STORAGE_KEY,
+  VOICE_STORAGE_KEY,
+  parseMode,
+  parseVoiceId,
+  type InputMode,
+} from '@/lib/inputPrefs'
 
-export type InputMode = 'midi' | 'mic'
+export type { InputMode }
 
 const OFFSET_STORAGE_KEY = 'yds120.inputOffset'
 
@@ -26,7 +33,7 @@ export function useInput() {
   // pitch sits from the fingered one, so the microphone needs it to convert
   // back, and both modes need it to say what a note sounds as. The YDS-120
   // powers up on A.01 Alto Sax 1.
-  const [voiceId, setVoiceId] = useState('alto')
+  const [voiceId, setVoiceIdState] = useState('alto')
   const voice = VOICES.find((v) => v.id === voiceId) || VOICES[0]
 
   // A fixed correction per source, for when every note comes in the same
@@ -38,8 +45,29 @@ export function useInput() {
     try {
       const raw = localStorage.getItem(OFFSET_STORAGE_KEY)
       if (raw) setOffsets((prev) => ({ ...prev, ...JSON.parse(raw) }))
+
+      // The correction is only worth restoring if the source it belongs to is
+      // restored with it. Otherwise a microphone session comes back as USB
+      // MIDI, calibrated but deaf.
+      const savedMode = parseMode(localStorage.getItem(MODE_STORAGE_KEY))
+      if (savedMode) setModeState(savedMode)
+
+      const savedVoice = parseVoiceId(
+        localStorage.getItem(VOICE_STORAGE_KEY),
+        VOICES.map((v) => v.id),
+      )
+      if (savedVoice) setVoiceIdState(savedVoice)
     } catch {
-      // A corrupt entry just means starting from no correction.
+      // A corrupt entry just means starting from the defaults.
+    }
+  }, [])
+
+  const setVoiceId = useCallback((next: string) => {
+    setVoiceIdState(next)
+    try {
+      localStorage.setItem(VOICE_STORAGE_KEY, next)
+    } catch {
+      // Storage being unavailable must not stop the voice changing for now.
     }
   }, [])
 
@@ -77,6 +105,11 @@ export function useInput() {
       store.activeNotes.forEach((n) => store.noteOff(n))
       store.setBreath(0)
       setModeState(next)
+      try {
+        localStorage.setItem(MODE_STORAGE_KEY, next)
+      } catch {
+        // Not remembering the choice is better than refusing to switch.
+      }
     },
     [store],
   )
